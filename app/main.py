@@ -32,6 +32,7 @@ def predict(request: Request, news: str = Form(...)):
         {
             "request": request,
             "result": label,
-            "confidence": round(prob * 100, 2)
+            "confidence": round(prob * 100, 2),
+            "news_input": news
         }
     )
