@@ -270,6 +270,81 @@
             margin-top: 0.25rem;
         }
 
+        /* Model comparison grid */
+        .model-comparison {
+            margin-top: 1.5rem;
+            padding: 1.25rem;
+            background: var(--bg-deep);
+            border-radius: 12px;
+            border: 1px solid rgba(255,255,255,0.06);
+            animation: fadeIn 0.4s ease 0.1s both;
+        }
+
+        .comparison-title {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            margin-bottom: 1rem;
+        }
+
+        .model-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 0.75rem;
+        }
+
+        .model-card {
+            padding: 0.9rem 1rem;
+            border-radius: 10px;
+            border: 1px solid rgba(255,255,255,0.06);
+            background: var(--bg-elevated);
+        }
+
+        .model-card.real {
+            border-color: rgba(110, 231, 183, 0.2);
+            background: rgba(110, 231, 183, 0.06);
+        }
+
+        .model-card.fake {
+            border-color: rgba(252, 165, 165, 0.2);
+            background: rgba(252, 165, 165, 0.06);
+        }
+
+        .model-name {
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--accent);
+            margin-bottom: 0.25rem;
+        }
+
+        .weight-badge {
+            font-size: 0.7rem;
+            font-weight: 500;
+            color: var(--text-muted);
+            margin-left: 0.35rem;
+        }
+
+        .model-pred {
+            font-size: 0.9rem;
+            font-weight: 500;
+            margin-bottom: 0.5rem;
+        }
+
+        .model-card.real .model-pred { color: var(--real); }
+        .model-card.fake .model-pred { color: var(--fake); }
+
+        .model-probs {
+            display: flex;
+            flex-direction: column;
+            gap: 0.15rem;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .prob-fake { color: var(--fake); }
+        .prob-real { color: var(--real); }
+
         /* How it works */
         .steps {
             margin-top: 1rem;
@@ -349,9 +424,27 @@
                 <div class="result-icon">{{ '✓' if 'Real' in result else '✕' }}</div>
                 <div class="result-text">
                     <div class="result-label">{{ result }}</div>
-                    <div class="result-confidence">Confidence: {{ confidence }}%</div>
+                    <div class="result-confidence">Ensemble confidence: {{ confidence }}%</div>
                 </div>
             </div>
+
+            {% if model_probs %}
+            <div class="model-comparison">
+                <h3 class="comparison-title">Model-by-model probabilities (comparison)</h3>
+                <div class="model-grid">
+                    {% for m in model_probs %}
+                    <div class="model-card {{ 'real' if 'Real' in m.prediction else 'fake' }}">
+                        <div class="model-name">{{ m.name }}{% if m.weight is defined %} <span class="weight-badge">w: {{ m.weight }}</span>{% endif %}</div>
+                        <div class="model-pred">{{ m.prediction }}</div>
+                        <div class="model-probs">
+                            <span class="prob-fake">Fake: {{ m.prob_fake }}%</span>
+                            <span class="prob-real">Real: {{ m.prob_real }}%</span>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
             {% endif %}
         </section>
 

@@ -1,7 +1,8 @@
 """
 Fake News Detector - Training Script
 Trains an ensemble classifier to distinguish fake from real news articles.
-Uses TF-IDF vectorization and a soft voting ensemble of multiple classifiers.
+Uses TF-IDF vectorization and a weighted soft voting ensemble of multiple classifiers.
+Weights are derived from each model's F1 score (macro) on a validation set.
 """
 
 import pandas as pd
@@ -16,7 +17,7 @@ from sklearn.naive_bayes import MultinomialNB
 from sklearn.svm import LinearSVC
 from sklearn.calibration import CalibratedClassifierCV
 from sklearn.ensemble import VotingClassifier
-from sklearn.metrics import classification_report
+from sklearn.metrics import classification_report, f1_score
 
 
 def clean_text(text):
@@ -77,12 +78,20 @@ df["text"] = df["text"].apply(clean_text)
 # Combine title and text into single feature for classification
 df["content"] = df["title"] + " " + df["text"]
 
-# Split data: 80% train, 20% test (stratified to preserve class balance)
-X_train, X_test, y_train, y_test = train_test_split(
+# Split data: 80% train+val, 20% test (stratified)
+X_temp, X_test, y_temp, y_test = train_test_split(
     df["content"],
     df["label"],
     test_size=0.2,
     stratify=df["label"],
+    random_state=42
+)
+# Split train into train (80%) and validation (20%) for weight computation
+X_train, X_val, y_train, y_val = train_test_split(
+    X_temp,
+    y_temp,
+    test_size=0.2,
+    stratify=y_temp,
     random_state=42
 )
 
@@ -97,6 +106,7 @@ vectorizer = TfidfVectorizer(
 )
 
 X_train_vec = vectorizer.fit_transform(X_train)
+X_val_vec = vectorizer.transform(X_val)
 X_test_vec = vectorizer.transform(X_test)
 
 # =============================================================================
@@ -111,19 +121,26 @@ svm_calibrated = CalibratedClassifierCV(svm)
 
 sgd = SGDClassifier(loss='log_loss')
 
-# Soft voting ensemble: combines predictions via averaged class probabilities
+# Train each base model and compute F1-based weights on validation set
+estimator_list = [('lr', lr), ('nb', nb), ('sgd', sgd), ('svm', svm_calibrated)]
+weights = []
+
+for name, est in estimator_list:
+    est.fit(X_train_vec, y_train)
+    preds = est.predict(X_val_vec)
+    score = f1_score(y_val, preds, average='macro')
+    weights.append(score)
+    print(f"  {name}: f1={score:.4f}")
+
+# Weighted soft voting: probabilities are weighted by each model's validation metric
 voting = VotingClassifier(
-    estimators=[
-        ('lr', lr),
-        ('nb', nb),
-        ('sgd', sgd),
-        ('svm', svm_calibrated)
-    ],
+    estimators=estimator_list,
     voting='soft',
+    weights=weights,
     n_jobs=-1
 )
 
-# Train the ensemble on vectorized training data
+# Train the ensemble (refits all estimators; weights used at predict time)
 voting.fit(X_train_vec, y_train)
 
 # Evaluate on test set and print precision, recall, F1-score
